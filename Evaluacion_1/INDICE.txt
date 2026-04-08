@@ -1,0 +1,212 @@
+╔════════════════════════════════════════════════════════════════════════════╗
+║                                                                            ║
+║                    ÍNDICE - PROYECTO EVALUACION 1                         ║
+║                                                                            ║
+║                    Clúster HA con Galera + HAProxy                        ║
+║                                                                            ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+📂 CARPETA: ~/Escritorio/Evaluacion_1/
+
+════════════════════════════════════════════════════════════════════════════
+
+📚 DOCUMENTACIÓN (LEE PRIMERO):
+
+1️⃣  README.md
+    Documentación completa con:
+    - Advertencias para otros PC
+    - Pasos paso a paso
+    - Requisitos del sistema
+    - Solución de problemas
+    
+    ➜ Leer primero si es nuevo usuario
+
+2️⃣  CONFIGURACION_INICIAL.txt
+    Cambios necesarios antes de ejecutar:
+    - Ediciones en variables.tf
+    - Comando rápidos
+    - Verificación de requisitos
+    - Descargar imagen Ubuntu
+    
+    ➜ Obligatorio antes de terraform init
+
+3️⃣  verificar.sh
+    Script de validación:
+    - Verifica archivos esenciales
+    - Comprueba dependencias instaladas
+    - Valida configuración de libvirt
+    
+    Ejecutar: bash verificar.sh
+
+════════════════════════════════════════════════════════════════════════════
+
+🔧 CÓDIGO TERRAFORM:
+
+main.tf
+    Crea la infraestructura en KVM/libvirt:
+    - 3 máquinas virtuales
+    - Red NAT privada
+    - Discos base y de trabajo
+    - Configuración cloud-init
+
+variables.tf
+    Variables configurables:
+    - path_to_image: Ruta a Ubuntu
+    - ssh_key_path: Ruta a clave SSH
+    - Cluster size, memoria, CPUs
+    - Rango de IPs
+    
+    ⚠️  EDITAR ANTES DE USAR
+
+════════════════════════════════════════════════════════════════════════════
+
+📋 PLAYBOOKS ANSIBLE:
+
+ansible/
+├─ playbook.yml
+│  Instalación y configuración automática:
+│  • Actualiza repositorios
+│  • Instala MariaDB 10.6
+│  • Configura Galera Cluster
+│  • Instala HAProxy (balanceador)
+│  • Instala Keepalived (VRRP)
+│  • Crea usuarios y bases de datos
+│
+├─ inventory.yml
+│  Inventario con las 3 VMs:
+│  • node1: 192.168.100.11
+│  • node2: 192.168.100.12
+│  • node3: 192.168.100.13
+│
+├─ keepalived-node1.conf
+│  Configuración VRRP para Node 1:
+│  • Estado: MASTER
+│  • Prioridad: 101
+│  • VIP: 192.168.100.200
+│
+├─ keepalived-node2.conf
+│  Configuración VRRP para Node 2:
+│  • Estado: BACKUP
+│  • Prioridad: 100
+│  • VIP: 192.168.100.200
+│
+└─ templates/
+   ├─ galera.cnf.j2
+   │  Configuración de Galera Cluster:
+   │  • Replicación síncrona
+   │  • Multi-maestro (Active-Active)
+   │  • Health checks automáticos
+   │
+   └─ haproxy.cfg.j2
+      Configuración de balanceador:
+      • Puerto: 3307
+      • Algoritmo: round-robin
+      • Chequeo de backends
+      • Panel de estadísticas (8404)
+
+════════════════════════════════════════════════════════════════════════════
+
+⚙️  ARCHIVOS DE CONFIGURACIÓN:
+
+config/
+├─ cloud_init.cfg
+│  Inicialización de VMs:
+│  • Usuario ubuntu
+│  • Inyección de clave SSH
+│  • Actualización de sistema
+│
+└─ network_config.cfg
+   Configuración de red estática:
+   • IP estática para cada VM
+   • Gateway
+   • DNS
+
+════════════════════════════════════════════════════════════════════════════
+
+🚀 FLUJO DE EJECUCIÓN RECOMENDADO:
+
+1. Lee README.md (entender arquitectura)
+2. Lee CONFIGURACION_INICIAL.txt (cambios necesarios)
+3. Edita variables.tf (tus rutas)
+4. Ejecuta: bash verificar.sh (validar)
+5. Ejecuta: terraform init
+6. Ejecuta: terraform apply -auto-approve
+7. Espera a que Ansible configure todo
+8. Verifica que funciona
+
+════════════════════════════════════════════════════════════════════════════
+
+📊 ARQUITECTURA RESULTANTE:
+
+┌─────────────────────────────────┐
+│     HOST ANFITRIÓN              │
+│  Puerto 3306: VIP (keepalived)  │
+│  Puerto 3307: HAProxy           │
+│  Puerto 8404: Panel HAProxy     │
+└─────────────────────────────────┘
+         │
+    ┌────┴────┬────────┬────────┐
+    ▼         ▼        ▼        ▼
+┌────────┐ ┌────────┐ ┌────────┐
+│Node 1  │ │Node 2  │ │Node 3  │
+│.11:3306│ │.12:3306│ │.13:3306│
+├────────┤ ├────────┤ ├────────┤
+│MariaDB │ │MariaDB │ │MariaDB │
+│Galera  │ │Galera  │ │Galera  │
+│HAProxy │ │Keeper- │ │        │
+│Keeper- │ │alived  │ │        │
+│alived  │ │        │ │        │
+└────────┘ └────────┘ └────────┘
+    │         │         │
+    └─────────┼─────────┘
+        Galera Cluster
+       (Replicación Síncrona)
+
+════════════════════════════════════════════════════════════════════════════
+
+✅ CAMBIOS QUE DEBES HACER:
+
+ARCHIVO: variables.tf
+
+❌ ANTES:
+path_to_image = "/home/vicenterog/vmstore/ubuntu-22.04-server-cloudimg-amd64.img"
+
+✓ DESPUÉS:
+path_to_image = "/home/TU_USUARIO/vmstore/ubuntu-22.04-server-cloudimg-amd64.img"
+
+(Ver CONFIGURACION_INICIAL.txt para más detalles)
+
+════════════════════════════════════════════════════════════════════════════
+
+🔍 ARCHIVOS IMPORTANTES A PERSONALIZAR:
+
+Obligatorios:
+  • variables.tf (path_to_image, ssh_key_path)
+
+Opcionales (si cambias IPs):
+  • ansible/inventory.yml
+  • ansible/keepalived-node1.conf
+  • config/network_config.cfg
+  • main.tf (CIDR)
+
+════════════════════════════════════════════════════════════════════════════
+
+📞 CONTACTO / REFERENCIAS:
+
+Para problemas con Terraform:
+  https://github.com/dmacvicar/terraform-provider-libvirt
+
+Para problemas con Galera:
+  https://mariadb.com/docs/reference/galera-cluster/
+
+Para problemas con HAProxy:
+  http://www.haproxy.org/#docs
+
+Para problemas con Keepalived:
+  https://www.keepalived.org/
+
+════════════════════════════════════════════════════════════════════════════
+
+✓ PROYECTO LISTO PARA OTROS PC
+
+════════════════════════════════════════════════════════════════════════════

@@ -1,0 +1,143 @@
+═══════════════════════════════════════════════════════════════════════════
+  CONFIGURACIÓN INICIAL PARA USAR EN OTRO PC
+═══════════════════════════════════════════════════════════════════════════
+
+ANTES DE EJECUTAR "terraform init", DEBES CAMBIAR:
+
+1. ============================================
+   ARCHIVO: variables.tf
+   LÍNEA: ~10
+   ============================================
+   
+   BUSCA:
+   variable "path_to_image" {
+     default = "/home/vicenterog/vmstore/ubuntu-22.04-server-cloudimg-amd64.img"
+   }
+   
+   CAMBIA POR:
+   variable "path_to_image" {
+     default = "/home/TU_USUARIO/vmstore/ubuntu-22.04-server-cloudimg-amd64.img"
+   }
+   
+   ⚠️  NOTA: Asegúrate que el archivo imagen Ubuntu existe en esa ruta.
+       Descárgalo de: https://cloud-images.ubuntu.com/jammy/current/
+       Si no lo tienes, crea la carpeta vmstore primero.
+
+2. ============================================
+   ARCHIVO: variables.tf
+   LÍNEA: ~15
+   ============================================
+   
+   BUSCA:
+   variable "ssh_key_path" {
+     default = "~/.ssh/id_ed25519.pub"
+   }
+   
+   CAMBIA POR (si necesario):
+   variable "ssh_key_path" {
+     default = "~/.ssh/id_rsa.pub"  ← si tu clave es id_rsa
+   }
+   
+   ⚠️  NOTA: Si no tienes clave SSH, genérala con:
+       ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519
+
+3. ============================================
+   VERIFICAR: network_config.cfg
+   ============================================
+   
+   Las IPs están configuradas como:
+   - Node 1: 192.168.100.11
+   - Node 2: 192.168.100.12
+   - Node 3: 192.168.100.13
+   
+   Si necesitas cambiar la red, modifica:
+   - config/network_config.cfg (IPs de las VMs)
+   - main.tf (rango CIDR)
+   - ansible/inventory.yml (IPs en el inventario)
+   - ansible/keepalived-node1.conf (VIP)
+   - ansible/templates/galera.cnf.j2 (direcciones)
+
+═══════════════════════════════════════════════════════════════════════════
+  COMANDOS RÁPIDOS
+═══════════════════════════════════════════════════════════════════════════
+
+# 1. Inicializar Terraform
+terraform init
+
+# 2. Crear infraestructura
+terraform apply -auto-approve
+
+# 3. Ejecutar Ansible (configurar software)
+ansible-playbook -i ansible/inventory.yml ansible/playbook.yml
+
+# 4. Iniciar Galera Cluster (si es necesario manualmente)
+ssh ubuntu@192.168.100.11 "sudo galera_new_cluster"
+sleep 3
+ssh ubuntu@192.168.100.12 "sudo systemctl start mariadb"
+ssh ubuntu@192.168.100.13 "sudo systemctl start mariadb"
+
+# 5. Verificar que funciona
+ssh ubuntu@192.168.100.11 "sudo mysql -u root -e 'SHOW STATUS LIKE \"wsrep_cluster_size\";'"
+
+# 6. Destruir todo cuando termines
+terraform destroy -auto-approve
+
+═══════════════════════════════════════════════════════════════════════════
+  REQUISITOS DEL SISTEMA
+═══════════════════════════════════════════════════════════════════════════
+
+✓ Linux (Ubuntu 22.04 recomendado)
+✓ KVM/libvirt instalado y corriendo (virsh list)
+✓ Terraform v1.0+
+✓ Ansible v2.9+
+✓ SSH configurado
+✓ 30GB de espacio en disco disponible
+✓ 6GB+ de RAM (2GB por VM)
+
+═══════════════════════════════════════════════════════════════════════════
+  VERIFICAR QUE LIBVIRT FUNCIONA
+═══════════════════════════════════════════════════════════════════════════
+
+# Ver si libvirt está corriendo
+sudo systemctl status libvirtd
+
+# Ver si hay un pool "default"
+virsh pool-list
+
+# Si no existe, créalo
+virsh pool-define-as default dir --target /var/lib/libvirt/images
+virsh pool-start default
+virsh pool-autostart default
+
+═══════════════════════════════════════════════════════════════════════════
+  DESCARGAR IMAGEN UBUNTU
+═══════════════════════════════════════════════════════════════════════════
+
+# Crear carpeta
+mkdir -p ~/vmstore
+
+# Descargar imagen (cambiar la URL si necesitas otra versión)
+cd ~/vmstore
+wget https://cloud-images.ubuntu.com/jammy/current/jammy-server-cloudimg-amd64.img
+
+# Verificar
+ls -lh jammy-server-cloudimg-amd64.img
+
+═══════════════════════════════════════════════════════════════════════════
+  CONEXIÓN DESPUÉS DE DESPLEGAR
+═══════════════════════════════════════════════════════════════════════════
+
+# VIA IP VIRTUAL (Keepalived)
+mysql -h 192.168.100.200 -u root -e "SELECT VERSION();"
+
+# VIA BALANCEADOR (HAProxy)
+mysql -h 192.168.100.11 -P 3307 -u root -e "SELECT @@hostname;"
+
+# DIRECTO A UN NODO
+mysql -h 192.168.100.11 -u root -e "SELECT @@hostname;"
+mysql -h 192.168.100.12 -u root -e "SELECT @@hostname;"
+mysql -h 192.168.100.13 -u root -e "SELECT @@hostname;"
+
+═══════════════════════════════════════════════════════════════════════════
+
+¡Listo! Ahora puedes ejecutar: terraform init
